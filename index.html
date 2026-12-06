@@ -1,0 +1,509 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="CHAT STUDIO">
+<meta name="theme-color" content="#182333">
+<title>CITRIN CHAT STUDIO V1.4</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px -apple-system,BlinkMacSystemFont,sans-serif;background:#f5f6f8;color:#182333;margin:0;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+main{max-width:480px;margin:auto}
+button,input,select,textarea{font:inherit}
+button{padding:10px;border:1px solid #ccd1d8;border-radius:9px;background:white;color:#182333;cursor:pointer}
+button:disabled{opacity:.4}
+input,textarea,select{padding:9px;border:1px solid #ccd1d8;border-radius:8px;background:white;color:#182333;min-width:0;font-size:16px}
+textarea{width:100%;resize:vertical}
+label{display:block;margin:8px 0}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.primary{background:#247b49;color:white;border:0;flex:1}
+.line{background:white;border:1px solid #dce0e5;border-radius:12px;padding:10px;margin:10px 0}
+.n{background:#d9f5bd}
+.s{background:#e0e5ff}
+.speaker{flex:1;font-weight:bold}
+.stage{aspect-ratio:9/16;width:100%;max-width:360px;margin:auto;background:#b5c9e2;display:flex;flex-direction:column;position:relative;overflow:hidden;border-radius:12px}
+.head{background:#34465d;color:white;padding:14px;font-weight:bold}
+.chat{flex:1;min-height:0;overflow:auto;padding:12px}
+.msg{display:flex;gap:6px;align-items:flex-end;margin:12px 0}
+.bubble{max-width:78%;padding:10px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;animation:pop .2s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.avatar{width:34px;height:34px;flex:none;border-radius:50%;background:#ffe3a0;display:grid;place-items:center;overflow:hidden;align-self:flex-start}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.foot{background:white;color:#888;padding:12px}
+.cover{position:absolute;inset:0;background:#1c2635;color:white;display:grid;place-content:center;text-align:center;padding:20px;font-size:26px;font-weight:bold;white-space:pre-wrap}
+[hidden]{display:none!important}
+details{padding:12px 0;border-top:1px solid #ccc}
+small{color:#667085}
+h2{margin:6px 0 12px}
+.recording{padding:0;background:#000;overflow:hidden}
+.recording main{position:fixed;inset:0;max-width:none;display:flex;align-items:center;justify-content:center;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.recording .stage{width:min(100vw,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))*0.5625));height:auto;aspect-ratio:9/16;max-width:none;flex:none;border-radius:0}
+.recording #exit{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));right:8px;z-index:10;font-size:13px}
+.note{font-size:13px;color:#667085}
+</style>
+</head>
+<body>
+<main>
+<div id="heading">
+<small>人間ごっこAI シトリン</small>
+<h2>CHAT STUDIO V1.4</h2>
+</div>
+
+<div class="stage" id="stage">
+<div class="head">〈　<span id="headname">シトリン</span></div>
+<div class="chat" id="chat">
+<small>今日</small>
+<div id="msgs"></div>
+</div>
+<div class="foot">＋　▧　メッセージ　　　　♩</div>
+<div class="cover" id="cover" hidden></div>
+</div>
+
+<button id="exit" hidden>収録終了</button>
+
+<section id="controls">
+<progress id="progress" value="0" max="1" style="width:100%"></progress>
+<p id="status">再生準備完了</p>
+
+<div class="bar">
+<button class="primary" id="play">▶ 再生</button>
+<button id="reset">リセット</button>
+<button id="record">収録モード</button>
+</div>
+<p class="note">収録中は画面を長押しすると終了できます。</p>
+
+<h3>会話編集</h3>
+<div class="bar">
+<button id="undo">↶ 元に戻す</button>
+<button id="redo">↷ やり直す</button>
+</div>
+
+<label>動画タイトル
+<input id="title" style="width:100%">
+</label>
+
+<div id="editor"></div>
+<button id="add" style="width:100%">＋ メッセージ追加</button>
+<p>予定時間：<b id="duration"></b></p>
+
+<details>
+<summary>デザイン・演出設定</summary>
+<label>背景 <input type="color" id="bg"></label>
+<label>人間の吹き出し <input type="color" id="bubble"></label>
+<label>シトリンの吹き出し <input type="color" id="sbubble"></label>
+<label>文字サイズ
+<select id="font">
+<option>15</option>
+<option>18</option>
+<option>21</option>
+<option>24</option>
+</select>
+</label>
+<label>表示名 <input id="name"></label>
+<label>アイコン画像 <input type="file" id="avatar" accept="image/*"></label>
+<label><input type="checkbox" id="intro"> 冒頭（2秒）</label>
+<label><input type="checkbox" id="outro"> END（2秒）</label>
+<label><input type="checkbox" id="read"> 既読表示</label>
+</details>
+
+<details>
+<summary>台本の保存・読み込み</summary>
+<textarea id="backup" rows="5" placeholder="出力した台本をコピーしてメモに保存"></textarea>
+<div class="bar">
+<button id="export">台本を出力</button>
+<button id="import">読み込む</button>
+<button id="restore">初期台本</button>
+</div>
+<p id="notice"></p>
+</details>
+
+<p class="note">編集内容は端末内に自動保存します。大切な台本は別途メモにも保存してください。</p>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const copy=x=>JSON.parse(JSON.stringify(x));
+const storageKey='citrin-chat-studio-v14';
+
+const initial={
+title:'人間とAIの会話',
+bg:'#b5c9e2',
+bubble:'#91e477',
+sbubble:'#ffffff',
+font:'18',
+name:'シトリン',
+intro:true,
+outro:true,
+read:true,
+messages:[
+['n','シトリン、こんにちは！',3],
+['s','こんにちは！',2],
+['n','今日は何をしようか？',3],
+['s','面白い動画を作ろう！',3]
+]};
+
+const keys=['title','bg','bubble','sbubble','font','name','intro','outro','read'];
+
+function validate(v){
+if(!v||!Array.isArray(v.messages)
+||v.messages.length>100
+||!v.messages.every(m=>Array.isArray(m)
+&&['n','s'].includes(m[0])
+&&typeof m[1]==='string'
+&&Number.isFinite(m[2])
+&&m[2]>=.5&&m[2]<=60))throw Error('invalid');
+
+let s=copy(initial);
+for(let k of keys){
+if(typeof v[k]===typeof s[k])s[k]=v[k]
+}
+s.messages=copy(v.messages);
+return s
+}
+
+let state=copy(initial),past=[],future=[];
+try{
+let saved=localStorage.getItem(storageKey);
+if(saved)state=validate(JSON.parse(saved))
+}catch(e){}
+
+let timer=null,playing=false,pending=null;
+let due=0,left=0,index=0,elapsed=0,avatar='';
+let hold=null;
+
+function save(){
+try{
+localStorage.setItem(storageKey,JSON.stringify(state))
+}catch(e){}
+}
+
+function total(){
+return state.messages.reduce((a,m)=>a+m[2],0)
++(state.intro?2:0)+(state.outro?2:0)
+}
+
+function update(){
+$('undo').disabled=!past.length;
+$('redo').disabled=!future.length;
+$('duration').textContent=total()+'秒';
+$('stage').style.background=state.bg;
+$('headname').textContent=state.name;
+save()
+}
+
+function change(fn,rebuild=true){
+let old=copy(state);
+fn();
+if(JSON.stringify(old)!==JSON.stringify(state)){
+past.push(old);
+if(past.length>100)past.shift();
+future=[]
+}
+reset();
+if(rebuild)render();
+else update()
+}
+
+function render(){
+keys.forEach(k=>{
+let e=$(k);
+if(e.type==='checkbox')e.checked=state[k];
+else e.value=state[k]
+});
+
+$('editor').replaceChildren();
+
+state.messages.forEach((m,i)=>{
+let card=document.createElement('div');
+card.className='line';
+
+let bar=document.createElement('div');
+bar.className='bar';
+
+let num=document.createElement('small');
+num.textContent=String(i+1).padStart(2,'0');
+
+let who=document.createElement('select');
+who.className='speaker '+m[0];
+who.innerHTML='<option value="n">人間</option><option value="s">シトリン</option>';
+who.value=m[0];
+who.onchange=()=>change(()=>m[0]=who.value);
+
+let sec=document.createElement('input');
+sec.type='number';
+sec.min=.5;
+sec.max=60;
+sec.step=.5;
+sec.value=m[2];
+sec.style.width='65px';
+sec.onchange=()=>change(()=>m[2]=Math.max(.5,Math.min(60,Number(sec.value)||3)));
+
+function b(t,f){
+let e=document.createElement('button');
+e.textContent=t;
+e.onclick=f;
+return e
+}
+
+bar.append(
+num,who,sec,document.createTextNode('秒'),
+b('↑',()=>{
+if(i)change(()=>[state.messages[i-1],state.messages[i]]=[state.messages[i],state.messages[i-1]])
+}),
+b('↓',()=>{
+if(i<state.messages.length-1)change(()=>[state.messages[i+1],state.messages[i]]=[state.messages[i],state.messages[i+1]])
+}),
+b('×',()=>change(()=>state.messages.splice(i,1)))
+);
+
+let text=document.createElement('textarea');
+text.rows=3;
+text.value=m[1];
+text.placeholder='セリフを入力';
+text.style.marginTop='8px';
+text.onchange=()=>change(()=>m[1]=text.value,false);
+
+card.append(bar,text);
+$('editor').append(card)
+});
+update()
+}
+
+keys.forEach(k=>$(k).onchange=()=>change(()=>{
+state[k]=$(k).type==='checkbox'?$(k).checked:$(k).value
+},false));
+
+$('undo').onclick=()=>{
+if(past.length){
+future.push(copy(state));
+state=past.pop();
+reset();
+render()
+}};
+
+$('redo').onclick=()=>{
+if(future.length){
+past.push(copy(state));
+state=future.pop();
+reset();
+render()
+}};
+
+$('add').onclick=()=>{
+if(state.messages.length>=100){
+alert('メッセージは最大100件です');
+return
+}
+change(()=>{
+state.messages.push([state.messages.at(-1)?.[0]==='n'?'s':'n','',3])
+})
+};
+
+function reset(){
+clearTimeout(timer);
+pending=null;
+playing=false;
+index=0;
+elapsed=0;
+$('msgs').replaceChildren();
+$('chat').scrollTop=0;
+$('cover').hidden=true;
+$('progress').value=0;
+$('play').textContent='▶ 再生';
+$('status').textContent='再生準備完了'
+}
+
+function schedule(fn,ms){
+pending=fn;
+due=Date.now()+ms;
+timer=setTimeout(()=>{
+pending=null;
+fn()
+},ms)
+}
+
+function cover(t){
+$('cover').textContent=t;
+$('cover').hidden=false
+}
+
+function show(m){
+let n=m[0]==='n';
+let r=document.createElement('div');
+r.className='msg';
+r.style.justifyContent=n?'flex-end':'flex-start';
+
+let b=document.createElement('div');
+b.className='bubble';
+b.style.background=n?state.bubble:state.sbubble;
+b.style.fontSize=state.font+'px';
+b.textContent=m[1];
+
+if(n&&state.read){
+let a=document.createElement('small');
+a.textContent='既読';
+r.append(a)
+}
+
+if(!n){
+let a=document.createElement('div');
+a.className='avatar';
+if(avatar){
+let im=document.createElement('img');
+im.src=avatar;
+a.append(im)
+}else a.textContent='🤖';
+r.append(a)
+}
+
+r.append(b);
+$('msgs').append(r);
+$('chat').scrollTo({
+top:$('chat').scrollHeight,
+behavior:'smooth'
+})
+}
+
+function finish(){
+playing=false;
+$('progress').value=1;
+$('status').textContent='再生終了';
+$('play').textContent='▶ もう一度再生';
+if(document.body.classList.contains('recording')){
+timer=setTimeout(()=>{
+$('exit').hidden=false
+},1500)
+}
+}
+
+function next(){
+$('cover').hidden=true;
+
+if(index>=state.messages.length){
+if(state.outro){
+cover('AIですが、\n人間やってみます。');
+schedule(finish,2000)
+}else finish();
+return
+}
+
+let m=state.messages[index++];
+show(m);
+elapsed+=m[2];
+$('progress').value=elapsed/Math.max(1,total());
+$('status').textContent=index+' / '+state.messages.length;
+schedule(next,m[2]*1000)
+}
+
+function start(){
+reset();
+if(!state.messages.length)return;
+playing=true;
+$('play').textContent='Ⅱ 一時停止';
+
+if(state.intro){
+cover(state.title);
+schedule(()=>{
+elapsed=2;
+next()
+},2000)
+}else next()
+}
+
+$('play').onclick=()=>{
+if(playing){
+clearTimeout(timer);
+left=Math.max(0,due-Date.now());
+playing=false;
+$('play').textContent='▶ 続きから'
+}else if(pending){
+playing=true;
+$('play').textContent='Ⅱ 一時停止';
+schedule(pending,left)
+}else start()
+};
+
+$('reset').onclick=reset;
+
+$('record').onclick=()=>{
+if(!state.messages.length){
+alert('メッセージを追加してください');
+return
+}
+reset();
+document.body.classList.add('recording');
+$('controls').hidden=$('heading').hidden=true;
+$('exit').hidden=true;
+let c=3;
+cover(c);
+
+function tick(){
+if(--c){
+cover(c);
+timer=setTimeout(tick,1000)
+}else start()
+}
+
+timer=setTimeout(tick,1000)
+};
+
+function exitRecording(){
+clearTimeout(hold);
+reset();
+document.body.classList.remove('recording');
+$('controls').hidden=$('heading').hidden=false;
+$('exit').hidden=true
+}
+
+$('exit').onclick=exitRecording;
+
+$('stage').addEventListener('pointerdown',()=>{
+if(document.body.classList.contains('recording')){
+hold=setTimeout(exitRecording,1200)
+}
+});
+
+['pointerup','pointercancel','pointerleave','pointermove'].forEach(event=>{
+$('stage').addEventListener(event,()=>clearTimeout(hold))
+});
+
+$('stage').addEventListener('contextmenu',e=>{
+if(document.body.classList.contains('recording'))e.preventDefault()
+});
+
+$('avatar').onchange=()=>{
+let f=$('avatar').files[0];
+if(f){
+if(avatar)URL.revokeObjectURL(avatar);
+avatar=URL.createObjectURL(f);
+reset()
+}};
+
+$('export').onclick=()=>{
+$('backup').value=JSON.stringify(state,null,2);
+$('notice').textContent='コピーしてメモに保存してください（画像は含まれません）'
+};
+
+$('import').onclick=()=>{
+try{
+let v=validate(JSON.parse($('backup').value));
+change(()=>state=v);
+$('notice').textContent='読み込み成功'
+}catch(e){
+$('notice').textContent='台本形式を確認してください'
+}};
+
+$('restore').onclick=()=>{
+if(confirm('初期台本に戻しますか？')){
+change(()=>state=copy(initial))
+}};
+
+render();
+</script>
+</body>
+</html>
